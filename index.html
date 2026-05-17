@@ -1,0 +1,872 @@
+<!DOCTYPE html> <!-- 声明：这是 HTML5 文档 -->
+<html lang="zh-CN"> <!-- 根元素：页面主语言设为简体中文（利于无障碍与字体） -->
+<head> <!-- head：元数据、样式、外链脚本，这些内容一般不在页面上直接显示 -->
+<meta charset="UTF-8" /> <!-- 指定文本编码 UTF-8，避免中文乱码 -->
+<meta name="viewport" content="width=device-width, initial-scale=1.0" /> <!-- 移动端视口宽度跟随设备 -->
+<title>魔方 Cross 训练工具</title> <!-- 浏览器标签页标题 -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script> <!-- 外链：截图用（本页逻辑里若未用到可忽略） -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script> <!-- 外链：导出 .docx 时打包 ZIP 所需 -->
+<script>window.DEBUG=false;window.ISCSTIMER=false;var $={noop:function(){},isArray:Array.isArray};</script><!-- csTimer/mathlib 用到的 $.noop / $.isArray -->
+<script src="cstimer/isaac.js"></script>
+<script src="cstimer/mathlib.js"></script>
+<script src="cstimer/cross.js"></script>
+<style>
+:root {
+  --st: 22px;
+  --inner-gap: 3px;
+  --bg: #0b0f1a;
+  --surface: #121826;
+  --surface-2: #1a2233;
+  --text: #e6e9f0;
+  --text-dim: #8b95a8;
+  --accent: #3b82f6;
+  --cube-white: #f8fafc;
+  --cube-yellow: #facc15;
+  --cube-green: #22c55e;
+  --cube-blue: #3b82f6;
+  --cube-orange: #fb923c;
+  --cube-red: #ef4444;
+}
+
+body {
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans SC", sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  margin: 0;
+  padding: 32px 20px;
+  line-height: 1.6;
+}
+
+.container {
+  max-width: 1100px;
+  margin: 0 auto;
+}
+
+.today-bar {
+  padding: 24px 28px;
+  margin-bottom: 32px;
+  border-radius: 20px;
+  background: linear-gradient(145deg, #1e2937 0%, #0f172a 100%);
+  border: 1px solid rgba(255,255,255,0.06);
+  box-shadow: 0 20px 40px -10px rgba(0,0,0,0.4),
+              inset 0 1px 0 rgba(255,255,255,0.08);
+  position: relative;
+  overflow: hidden;
+}
+
+.today-bar::before {
+  content: '';
+  position: absolute;
+  top: -50%;
+  right: -20%;
+  width: 60%;
+  height: 200%;
+  background: radial-gradient(circle at 30% 30%, rgba(59,130,246,0.15) 0%, transparent 70%);
+  pointer-events: none;
+}
+
+.today-bar-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  position: relative;
+  z-index: 1;
+}
+
+.today-bar .today-label {
+  font-size: 0.75rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  font-weight: 600;
+}
+
+.today-bar .today-main {
+  font-size: 1.75rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-feature-settings: "tnum";
+}
+
+.today-bar .today-sub {
+  font-size: 1rem;
+  color: var(--text-dim);
+}
+
+.card {
+  background: var(--surface);
+  border-radius: 18px;
+  padding: 28px;
+  margin-bottom: 24px;
+  border: 1px solid rgba(255,255,255,0.06);
+  box-shadow: 0 10px 30px -10px rgba(0,0,0,0.3);
+  transition: transform 0.2s cubic-bezier(0.23, 1, 0.32, 1),
+              box-shadow 0.2s cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 20px 40px -15px rgba(0,0,0,0.4);
+}
+
+h2 {
+  margin: 0 0 20px;
+  font-size: 1.35rem;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+
+.controls {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.controls label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.95rem;
+  color: var(--text-dim);
+}
+
+input[type="number"] {
+  width: 72px;
+  padding: 10px 14px;
+  background: var(--surface-2);
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 10px;
+  color: var(--text);
+  font-size: 1rem;
+  font-feature-settings: "tnum";
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+input[type="number"]:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px rgba(59,130,246,0.15);
+}
+
+button {
+  background: var(--accent);
+  color: white;
+  border: none;
+  padding: 12px 24px;
+  border-radius: 12px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s cubic-bezier(0.23, 1, 0.32, 1);
+  box-shadow: 0 4px 14px rgba(59,130,246,0.35);
+}
+
+button:hover {
+  background: #2563eb;
+  transform: translateY(-1px);
+  box-shadow: 0 8px 20px rgba(59,130,246,0.45);
+}
+
+button:active {
+  transform: translateY(0);
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+.scramble-card {
+  margin-top: 24px;
+  padding: 22px;
+  background: var(--surface-2);
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 14px;
+  transition: all 0.2s ease;
+}
+
+.scramble-card:hover {
+  border-color: rgba(255,255,255,0.15);
+}
+
+.cube-net-wrap {
+  margin-top: 18px;
+  display: inline-block;
+  padding: 16px;
+  background: rgba(255,255,255,0.02);
+  border-radius: 12px;
+  border: 1px solid rgba(255,255,255,0.06);
+}
+
+.cube-net-grid {
+  display: grid;
+  grid-template-columns: repeat(4, auto);
+  grid-template-rows: repeat(3, auto);
+  gap: 14px;
+  align-items: start;
+  justify-items: center;
+}
+
+.net-cell-u { grid-column: 2; grid-row: 1; }
+.net-cell-l { grid-column: 1; grid-row: 2; }
+.net-cell-f { grid-column: 2; grid-row: 2; }
+.net-cell-r { grid-column: 3; grid-row: 2; }
+.net-cell-b { grid-column: 4; grid-row: 2; }
+.net-cell-d { grid-column: 2; grid-row: 3; }
+
+.net-face {
+  display: grid;
+  grid-template-columns: repeat(3, var(--st));
+  grid-template-rows: repeat(3, var(--st));
+  gap: var(--inner-gap);
+  padding: 4px;
+  border-radius: 8px;
+  background: #1f2937;
+  border: 2px solid rgba(255,255,255,0.15);
+  box-shadow: inset 0 2px 4px rgba(0,0,0,0.3),
+              0 4px 6px -1px rgba(0,0,0,0.2);
+}
+
+.sticker {
+  width: var(--st);
+  height: var(--st);
+  border: 1.5px solid rgba(0,0,0,0.4);
+  box-sizing: border-box;
+  border-radius: 3px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.25),
+              inset 0 -1px 0 rgba(0,0,0,0.25);
+  transition: transform 0.1s ease;
+}
+
+.sticker:hover {
+  transform: scale(1.05);
+  z-index: 1;
+}
+
+.hidden { display: none; }
+
+.solution {
+  margin-top: 16px;
+  background: rgba(15,23,42,0.6);
+  padding: 16px 18px;
+  border-radius: 10px;
+  border-left: 3px solid var(--accent);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  font-size: 0.95rem;
+  letter-spacing: 0.5px;
+}
+
+#trainingArea .scramble-card {
+  animation: cardEnter 0.4s cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+
+@keyframes cardEnter {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (max-width: 640px) {
+  .controls { flex-direction: column; align-items: stretch; }
+  input[type="number"] { width: 100%; }
+}
+</style>
+</head>
+<body> <!-- body：用户可见内容 -->
+
+<div class="container"> <!-- 页面主容器 -->
+  <!-- 顶部「今日」信息条：role/aria-live 方便读屏软件播报更新 -->
+  <div class="today-bar" role="status" aria-live="polite">
+    <div class="today-bar-inner">
+      <div class="today-label">今日日期</div> <!-- 小标题 -->
+      <div class="today-main" id="todayMain">—</div> <!-- 主日期：由 initTodayBar() 写入 -->
+      <div class="today-sub" id="todaySub"></div> <!-- 星期：同上 -->
+    </div>
+  </div>
+  <!-- 控制区：步数范围 + 生成按钮 -->
+  <div class="card">
+    <h2>魔方 Cross 训练小工具</h2> <!-- 页面主标题 -->
+    <div class="controls">
+      <label>最小步数: <input type="number" id="minSteps" value="3" min="1" max="8"></label> <!-- Cross 最优解下限 -->
+      <label>最大步数: <input type="number" id="maxSteps" value="7" min="1" max="8"></label> <!-- Cross 最优解上限 -->
+      <button type="button" id="btnGenerateTraining" onclick="generateTraining()">生成今日训练</button> <!-- 点击调用异步函数 generateTraining -->
+    </div>
+  </div>
+
+  <div id="trainingArea"></div> <!-- 训练题列表由脚本动态插入 -->
+
+  <div class="card">
+    <button type="button" onclick="exportWord()" title="下载标准 Word 文档（.docx），需联网加载导出组件 JSZip">导出今日训练 Word</button> <!-- 调用 exportWord -->
+  </div>
+</div>
+
+<script>
+/* =====================================================================
+ * 魔方贴纸模型：cube = { U,D,F,B,L,R }，打乱为对复原态套用 WCA 单步序列。
+ * Cross 最短解算法：取自开源 csTimer tools/cross.js（基于棱块坐标 + IDA*，与计时器内置 Cross 工具一致），
+ * 不再对整颗魔方做贴纸级 IDS，出题速度显著提升。
+ * ===================================================================== */
+
+const moves = ["U","U'","U2","D","D'","D2","R","R'","R2","L","L'","L2","F","F'","F2","B","B'","B2"]; // 生成随机打乱时用的全部单步（含面 + 方向）
+const colors={ // 每个颜色字母对应展开图上的 CSS 背景色（仅用于显示）
+  U:'#ffffff', // 顶面白
+  D:'#ffd700', // 底面黄
+  F:'#00aa00', // 前面绿
+  B:'#0000ff', // 后面蓝
+  L:'#ff8800', // 左面橙
+  R:'#ff0000'  // 右面红
+};
+let currentTraining=[]; // 当前已生成的训练题列表（导出 Word 也读它）
+
+const SCRAMBLE_ORIENTATION = "打乱方向：白色朝上（U），绿色朝前（F）"; // 给学员看的持握说明（打乱图）
+const CROSS_ORIENTATION = "解 Cross 时：白色中心朝下，绿色中心朝前"; // 观察/做题时的持握说明
+
+const SCRAMBLE_FACE_TO_INSPECTION = { U:'D', D:'U', R:'L', L:'R', F:'F', B:'B' }; // 把「打乱视角」下的宽公式映射到「白下绿前」视角
+
+/** csTimer faceStr[] 与白顶同色十字对应下标（U=z2 预处理 + 面转序）*/
+const CST_CROSS_FACE_WHITE_TOP = 1;
+
+// FRUBLD 轴序与 csTimer 一致；每项 [axisIdx,unused,pow]，pow=1|2|3 即重复应用该轴基本转的次数
+function cstParseScrambleFrubldBasic(scramble){
+  const order='FRUBLD';
+  const out=[];
+  for(const tok of String(scramble||'').trim().split(/\s+/).filter(Boolean)){
+    const r=/^([FRUDLB])(2|')?$/i.exec(tok);
+    if(!r) continue;
+    const axis=order.indexOf(r[1].toUpperCase());
+    let pow=1;
+    if(r[2]==='2') pow=2;
+    else if(r[2]==="'") pow=3;
+    out.push([axis,1,pow]);
+  }
+  return out;
+}
+
+// csTimer solve_cross 输出的单步可含冗余空格或非断行空格；规范为「R」「R2」「R'」
+function normalizeCSTimerMoves(solArr){
+  if(!solArr||!solArr.length) return '';
+  return solArr.map(function(raw){
+    let m=(typeof raw==='string'?raw:String(raw)).replace(/\u00a0/g,' ').trim();
+    if(!m.length) return '';
+    const face=m.charAt(0).toUpperCase();
+    let suf=m.slice(1).trim();
+    if(suf==='2') return face+'2';
+    if(suf==="'"||suf==='′'||suf==='ʼ') return face+"'";
+    return face;
+  }).filter(Boolean).join(' ');
+}
+
+// 与白顶图示一致：先整魔方 z2（本页等价 wholeCubeZ2AroundFB），再按 csTimer U 面色序转十字
+function verifyCsTimerCrossAfterPrepZ2(scramble, faceMoves){
+  const cube=applyStickerScramble(scramble);
+  wholeCubeZ2AroundFB(cube);
+  applyStickerAlgorithm(cube,faceMoves);
+  return isWhiteCrossSolvedOnBottom(cube);
+}
+
+// 返回「复原态」贴纸：每面 9 格都是该面中心颜色字母
+function solvedStickers(){
+  return {
+    U:Array(9).fill('U'), // 顶面全 U
+    D:Array(9).fill('D'),
+    F:Array(9).fill('F'),
+    B:Array(9).fill('B'),
+    L:Array(9).fill('L'),
+    R:Array(9).fill('R')
+  };
+}
+
+// 某一面的贴纸数组顺时针旋转 90°（单面内 9 格重排）
+function rotateFace(face){
+  return [face[6],face[3],face[0],face[7],face[4],face[1],face[8],face[5],face[2]]; // 3×3 顺时针下标映射
+}
+
+// 180° = 两次 90°
+function rotateFace180(face){
+  return rotateFace(rotateFace(face));
+}
+
+function getRow(face,r){ return face.slice(r*3,r*3+3); } // 取面上第 r 行（r=0 最上）
+function setRow(face,r,val){ for(let i=0;i<3;i++) face[r*3+i]=val[i]; } // 写回一行
+function getCol(face,c){ return [face[c],face[c+3],face[c+6]]; } // 取第 c 列（左中右）
+function setCol(face,c,val){ for(let i=0;i<3;i++) face[c+i*3]=val[i]; } // 写回一列
+
+// 绕着某个面顺时针转 90°「四分之一转」——先转该面自身，再按规则轮换相邻四条边带
+function applyStickerQuarter(cube, base){ // cube 会被原地修改；base 为 'U'|'D'|...
+  cube[base]=rotateFace(cube[base]); // 被转动的这一面内部先旋 90°
+  let temp; // 临时存一行或一列
+  switch(base){
+    case 'U': // 顶面四分之一转：牵动 F,R,B,L 的顶行循环
+      temp=getRow(cube.F,0); // 记下前面顶行
+      setRow(cube.F,0,getRow(cube.R,0)); // 右→前
+      setRow(cube.R,0,getRow(cube.B,0)); // 后→右
+      setRow(cube.B,0,getRow(cube.L,0)); // 左→后
+      setRow(cube.L,0,temp); // 旧前→左
+      break;
+    case 'D': // 底面：牵动四条边的底行，方向与约定一致
+      temp=getRow(cube.F,2);
+      setRow(cube.F,2,getRow(cube.L,2));
+      setRow(cube.L,2,getRow(cube.B,2));
+      setRow(cube.B,2,getRow(cube.R,2));
+      setRow(cube.R,2,temp);
+      break;
+    case 'F': // 前面：U 底行、L 右列、D 顶行、R 左列 相互轮换（含朝向翻转）
+      temp=getRow(cube.U,2);
+      setRow(cube.U,2,getCol(cube.L,2).reverse());
+      setCol(cube.L,2,getRow(cube.D,0));
+      setRow(cube.D,0,getCol(cube.R,0).reverse());
+      setCol(cube.R,0,temp);
+      break;
+    case 'B': // 后面：另一条环带
+      temp=getRow(cube.U,0);
+      setRow(cube.U,0,getCol(cube.R,2));
+      setCol(cube.R,2,getRow(cube.D,2).reverse());
+      setRow(cube.D,2,getCol(cube.L,0));
+      setCol(cube.L,0,temp.reverse());
+      break;
+    case 'R': // 右面：四列环形
+      temp=getCol(cube.U,2);
+      setCol(cube.U,2,getCol(cube.F,2));
+      setCol(cube.F,2,getCol(cube.D,2));
+      setCol(cube.D,2,getCol(cube.B,0).reverse());
+      setCol(cube.B,0,temp.reverse());
+      break;
+    case 'L': // 左面
+      temp=getCol(cube.U,0);
+      setCol(cube.U,0,getCol(cube.B,2).reverse());
+      setCol(cube.B,2,getCol(cube.D,0).reverse());
+      setCol(cube.D,0,getCol(cube.F,0));
+      setCol(cube.F,0,temp);
+      break;
+  }
+}
+
+// 根据一步记号（如 "R'" / "U2"）在原 cube 上执行多次四分之一转
+function applyStickerMove(cube, move){
+  const base=move[0]; // 第一个字母 = 哪一个面（U,D,R,L,F,B）
+  const times=move.includes('2')?2:move.includes("'")?3:1; // 2 → 两次 90°（180）；' → 三次（逆顺时针 90）；否则 1 次
+  for(let t=0;t<times;t++) applyStickerQuarter(cube, base); // 循环执行 quarter turns
+}
+
+// 字符串打乱 → 从复原态推演终态，返回 cube
+function applyStickerScramble(scramble){
+  const cube=solvedStickers(); // 起点复原
+  const parts=scramble.trim().split(/\s+/).filter(Boolean); // 按空格拆成每一步，去掉空串
+  parts.forEach(m=>applyStickerMove(cube,m)); // 依次应用
+  return cube;
+}
+
+// 在已有 cube 上再执行一段公式（用于检验或动画）
+function applyStickerAlgorithm(cube, alg){
+  if(!alg||!String(alg).trim()) return; // 空公式直接返回
+  String(alg).trim().split(/\s+/).filter(Boolean).forEach(m=>applyStickerMove(cube,m)); // 同上拆分再转
+}
+
+// 整颗魔方做绕 F-B 轴的 180° 姿态变换（六种颜色面交换）：用于对齐「打乱图」与「白下观察」视角
+function wholeCubeZ2AroundFB(cube){
+  const u=rotateFace180(cube.U); // 各面自身也转 180（保持相对贴纸关系）
+  const d=rotateFace180(cube.D);
+  const l=rotateFace180(cube.L);
+  const r=rotateFace180(cube.R);
+  const f=rotateFace180(cube.F);
+  const b=rotateFace180(cube.B);
+  cube.U=d; // U↔D 互换（经过面内 180）
+  cube.D=u;
+  cube.L=r; // L↔R
+  cube.R=l;
+  cube.F=f;
+  cube.B=b;
+}
+
+// 把 scramble 帧里的 wide 解法逐笔映射成「观察向」解法字符串
+function scrambleFrameToInspectionHoldAlgorithm(alg){
+  if(!alg||!String(alg).trim()) return ''; // 空
+  return String(alg).trim().split(/\s+/).filter(Boolean).map(m=>{
+    const f=m[0]; // 走一步的面字母
+    const rest=m.slice(1); // 后面的 ', 2 等后缀
+    return (SCRAMBLE_FACE_TO_INSPECTION[f]||f)+rest; // 查表换新面字母并拼回后缀
+  }).join(' '); // 再用空格连成公式
+}
+
+// 检验：对白下绿前视角下，套用 inspectionAlg 是否能完成底面白十字
+function verifyInspectionCrossSolution(scramble, inspectionAlg){
+  const cube=applyStickerScramble(scramble); // 先按打乱摆出状态
+  wholeCubeZ2AroundFB(cube); // 再转到与白下审题一致的姿态
+  applyStickerAlgorithm(cube, inspectionAlg); // 套用映射后的解法
+  return isWhiteCrossSolvedOnBottom(cube); // 看 D 面上白十字是否齐
+}
+
+// 判断：在白顶打乱模型下十字是否复原（顶面四条棱为白并与侧面中心同色）
+function isWhiteCrossSolvedOnStickers(cube){
+  const upCrossIdx=[1,3,5,7]; // U 面十字四格索引（棋盘格中非中心十字架）
+  for(const idx of upCrossIdx){ // 这四格贴纸应全是颜色 U（白）
+    if(cube.U[idx]!=='U') return false; // 有一格不对就失败
+  }
+  if(cube.F[1]!==cube.F[4]) return false; // F 上边棱必须与 F 中心同色
+  if(cube.R[1]!==cube.R[4]) return false;
+  if(cube.B[1]!==cube.B[4]) return false;
+  if(cube.L[1]!==cube.L[4]) return false;
+  return true; // 全过则白顶十字达标
+}
+
+// 判断：在「白朝下」审题模型下十字是否复原（语义与上文不同，是看 D 面）
+function isWhiteCrossSolvedOnBottom(cube){
+  const dnCrossIdx=[1,3,5,7]; // D 面十字架四位置
+  for(const idx of dnCrossIdx){ // 这里应是白色 sticker（仍用字母 U 表示白）
+    if(cube.D[idx]!=='U') return false;
+  }
+  if(cube.F[7]!==cube.F[4]) return false; // F 靠底的那条棱
+  if(cube.R[7]!==cube.R[4]) return false;
+  if(cube.B[7]!==cube.B[4]) return false;
+  if(cube.L[7]!==cube.L[4]) return false;
+  return true;
+}
+
+// 「白顶」Cross 最优（HTM，与 csTimer Cross 工具 U 行一致）：整魔方先 z2，再下面转法为 solution
+function solveCross(scramble, _maxDepthIgnored){
+  if(typeof cross==='undefined'||typeof cross.solve!=='function') return null;
+  const start=applyStickerScramble(scramble);
+  if(isWhiteCrossSolvedOnStickers(start)) return {steps:0,solution:''};
+  const parsed=cstParseScrambleFrubldBasic(scramble);
+  if(!parsed.length) return null;
+  let all;
+  try{
+    all=cross.solve(parsed);
+  }catch(e){
+    console.warn('cross.solve',e);
+    return null;
+  }
+  if(!Array.isArray(all)||!all.length) return null;
+  const solArr=all[CST_CROSS_FACE_WHITE_TOP];
+  if(!Array.isArray(solArr)) return null;
+  const solution=normalizeCSTimerMoves(solArr);
+  if(!solution) return null;
+  if(!verifyCsTimerCrossAfterPrepZ2(scramble,solution)) return null;
+  const steps=solution.split(/\s+/).length;
+  return {steps,solution};
+}
+
+// 生成一条长度 len 的随机公式；禁止连续两段转同一面以减少废步
+function randomScramble(len=20){ // len 默认为 20
+  let result=[]; // 步字符串数组
+  let last=''; // 记下上一段的面字母
+  while(result.length<len){ // 直到凑够 len
+    let m=moves[Math.floor(Math.random()*moves.length)]; // 随机选一个基本步
+    if(m[0]!==last){ // 不能与上一步同一个面相邻（简单 WCA 惯例）
+      result.push(m); // 接受这一步
+      last=m[0]; // 更新 last
+    }
+  }
+  return result.join(' '); // 空格拼成可读公式
+}
+
+// 把一面 9 个颜色字母变成一个 DOM 格子（九个 div.sticker）
+function makeFaceGrid(stickers, cellClass){ // stickers=长度 9 的数组；cellClass 为 CSS 格子位置类名
+  const face=document.createElement('div'); // 外层 DIV
+  face.className='net-face '+cellClass; // net-face + 例如 net-cell-u
+  for(let i=0;i<9;i++){ // i 贴纸索引
+    const d=document.createElement('div'); // 小格
+    d.className='sticker'; // 应用 sticker 样式
+    d.style.background=colors[stickers[i]]; // 底色按字母映射
+    face.appendChild(d); // 挂载
+  }
+  return face;
+}
+
+// 根据打乱画出六面展开的 DOM  subtree
+function generateCubeNet(scramble){
+  const state=applyStickerScramble(scramble); // 当前打乱后的状态（六面贴纸）
+  const wrap=document.createElement('div'); // 外层包住整个 net
+  wrap.className='cube-net-wrap'; // CSS 类名
+
+  const grid=document.createElement('div'); // Grid 容器
+  grid.className='cube-net-grid'; // CSS 排版
+
+  grid.appendChild(makeFaceGrid(state.U,'net-cell-u')); // 逐个面挂载到 grid
+  grid.appendChild(makeFaceGrid(state.L,'net-cell-l'));
+  grid.appendChild(makeFaceGrid(state.F,'net-cell-f'));
+  grid.appendChild(makeFaceGrid(state.R,'net-cell-r'));
+  grid.appendChild(makeFaceGrid(state.B,'net-cell-b'));
+  grid.appendChild(makeFaceGrid(state.D,'net-cell-d'));
+
+  wrap.appendChild(grid); // net 包住 grid
+  return wrap;
+}
+
+/* 追加一道题的卡片到页面；container=挂载父节点 index=题序号 item=训练数据一行 */
+function mountTrainingCard(container,index,item){ // index 从 0 起
+  const card=document.createElement('div'); // 题卡外层
+  card.className='card scramble-card'; // 样式
+  card.innerHTML=` <!-- 以下为题卡静态 HTML（用模板字符串嵌入变量） -->
+    <h3>第 ${index+1} 题</h3>
+    <p><strong>打乱公式：</strong>${item.scramble}</p>
+    <p><strong>${SCRAMBLE_ORIENTATION}</strong></p>
+    <div id="net-${index}"></div>
+    <button type="button" onclick="toggleSolution(${index})">显示 Cross 解法</button>
+    <div id="solution-${index}" class="solution hidden">
+      <p><strong>Cross 最优步数：</strong>${item.cross.steps} 步</p>
+      <p><strong>最优公式：</strong>${item.cross.solution||'(已复原)'}</p>
+    </div>
+  `; // 注意：onclick 里是字符串 ${index}
+  container.appendChild(card); // 把卡片放进训练区容器
+  document.getElementById(`net-${index}`).appendChild(generateCubeNet(item.scramble)); // 再给 net 占位挂展开图
+}
+
+const YIELD_EVERY_ATTEMPTS=28; // 搜寻循环里每这么多轮 await 一次 rAF，让浏览器喘气、刷新 UI
+
+// 异步：随机搜出 5 道符合步区间的题；中途边算边挂载 DOM，体感更快
+async function generateTraining(){ // onclick 绑定，不写 return await 也没关系
+  const btn=document.getElementById('btnGenerateTraining'); // 取生成按钮 DOM
+  if(btn) btn.disabled=true; // 防止用户连点打断
+  if(typeof cross==='undefined'||typeof cross.solve!=='function'){
+    alert('Cross 求解器未加载（请确认已部署 vendor/cstimer/ 下 isaac.js、mathlib.js、cross.js，并用 HTTP 同源打开页面，勿单独用浏览器直接打开文件路径）。');
+    if(btn) btn.disabled=false;
+    return;
+  }
+  try{ // finally 一定会恢复按钮
+  const rawMin=parseInt(document.getElementById('minSteps').value,10); // 读出最小 Cross 步数文本
+  const rawMax=parseInt(document.getElementById('maxSteps').value,10); // 同上最大
+  let minSteps=Math.max(1,Math.min(8,Number.isFinite(rawMin)?rawMin:3)); // clamp 到 1..8，默认 3
+  let maxSteps=Math.max(1,Math.min(8,Number.isFinite(rawMax)?rawMax:7)); // 默认 7
+  if(minSteps>maxSteps){ const s=minSteps; minSteps=maxSteps; maxSteps=s; } // 颠倒时自动换位
+  const area=document.getElementById('trainingArea'); // 训练区宿主
+
+  area.innerHTML=`<div class="card" id="genStatusBanner" aria-live="polite">正在筛选题目…（csTimer十字最优解）（0 / 5）</div><div id="trainingCardsMount"></div>`; // 状态栏 + 题卡挂载点
+  currentTraining=[]; // 新开一轮清空缓存数据
+  const mountEl=document.getElementById('trainingCardsMount'); // 指针：题卡往里塞
+  const statusEl=document.getElementById('genStatusBanner'); // 指针：文字进度
+
+  let attempts=0; // 已尝试过多少次随机 scramble
+  const maxAttempts=10000; // 上限防死循环
+  while(currentTraining.length<5 && attempts<maxAttempts){ // 要 5 题且未超限
+    attempts++; // 计数 +1
+    if(attempts%YIELD_EVERY_ATTEMPTS===0){ // 偶尔让浏览器歇一下
+      await new Promise(requestAnimationFrame); // 等价于下一次重绘前的微延迟
+    }
+
+    const scramble=randomScramble(); // 来一条打乱
+    const cross=solveCross(scramble); // csTimer IDA* 棱坐标最优 Cross（对白顶同色）
+    if(!cross||cross.steps<minSteps||cross.steps>maxSteps) continue; // 步数区间不对就扔
+    const inspectionSolution=scrambleFrameToInspectionHoldAlgorithm(cross.solution); // 宽→观察向映射
+    if(!verifyInspectionCrossSolution(scramble,inspectionSolution)) continue; // 理论检查：映射后仍能解十字
+
+    currentTraining.push({scramble,cross,inspectionSolution}); // 收题
+    const ix=currentTraining.length-1; // 本题下标（0-based）
+    mountTrainingCard(mountEl,ix,currentTraining[ix]); // 立即画题卡（渐进式 UX）
+    statusEl.textContent=`正在筛选题目…（${currentTraining.length} / 5）`; // 更新提示
+    await new Promise(requestAnimationFrame); // 每出一题再等一帧，页面更顺滑
+  }
+
+  if(!currentTraining.length){ // 全军覆没
+    statusEl.textContent=`未生成到符合条件的题目（已尝试 ${attempts} 次）。可适当放宽最小/大步数区间后重试。`; // 友好提示
+    mountEl.innerHTML=''; // 清掉挂载区以防残留
+    return; // 早退
+  }
+
+  statusEl.textContent=currentTraining.length>=5
+      ? '已全部生成完毕。（Cross：csTimer 同款棱块求解；白顶题需先做 z2 再按解法转面）' // 满 5 道
+      : `已生成 ${currentTraining.length} 题（在尝试 ${attempts} 次内未凑满 5 道，可放宽步数区间后重试）。`; // 不足 5
+  }finally{ // 无论成功与否
+    if(btn) btn.disabled=false; // 恢复按钮可点
+  }
+}
+
+// 折叠/展开第 i 题解法：切换 .hidden CSS
+function toggleSolution(i){ // i 为题号索引
+  document.getElementById(`solution-${i}`).classList.toggle('hidden'); // DOM 原生 classList API
+}
+
+// --------- 以下导出 docx（OOXML = 一组 XML + ZIP）---------
+
+// Word XML 正文里转义 &, <, >, "
+function docxEsc(s){ // s 可为任意导出文本
+  return String(s)
+    .replace(/&/g,'&amp;') // &
+    .replace(/</g,'&lt;') // <
+    .replace(/>/g,'&gt;') // >
+    .replace(/"/g,'&quot;'); // "
+}
+
+// OOXML：<w:t> 文本节点（保留首尾空格所以要 xml:space="preserve"）
+function docxT(s){
+  return `<w:t xml:space="preserve">${docxEsc(s)}</w:t>`; // 拼字串片段
+}
+
+// 一个文本 run：<w:r>…</w:r>，可加粗、可设半磅字号（字号值 = 点数×2）
+function docxR(text,opts){ // opts 形如 {bold:true, szHalf:48}
+  opts=opts||{}; // 缺省时空对象，避免读取 undefined.bold
+  let rPr=''; // 「run 的属性」起始串
+  if(opts.bold||opts.szHalf){ // 若需要任一格式
+    rPr='<w:rPr>'; // property 开场
+    if(opts.bold) rPr+='<w:b/>'; // bold 是自闭合标记
+    if(opts.szHalf) rPr+=`<w:sz w:val="${opts.szHalf}"/><w:szCs w:val="${opts.szHalf}"/>`; // 中英文字号都写上
+    rPr+='</w:rPr>'; // 结束性质块
+  }
+  return `<w:r>${rPr}${docxT(text)}</w:r>`; // 拼装完整 run
+}
+
+// OOXML 段落：<w:p> 内可以放多个 docxR 拼出的 run（实现加粗前缀 + 普通正文）
+function docxP(innerRuns){
+  return `<w:p>${innerRuns}</w:p>`;
+}
+
+function docxBlankP(){ // Word 不喜欢的「完全空段落」用这种最小合法结构
+  return '<w:p><w:r><w:t></w:t></w:r></w:p>';
+}
+
+// headers=列标题；dataRows 行数任意；列数等于 headers.length（总宽约 A4）
+function docxTable(headers,dataRows){
+  const n=headers.length||1;
+  const tblW=9360;
+  const colW=Math.floor(tblW/n); // DXA；均分列宽
+  let t='<w:tbl>';
+  t+='<w:tblPr><w:tblW w:w="'+tblW+'" w:type="dxa"/><w:tblBorders>';
+  t+='<w:top w:val="single" w:sz="4" w:space="0" w:color="999999"/>'; // 上边框线
+  t+='<w:left w:val="single" w:sz="4" w:space="0" w:color="999999"/>'; // 左
+  t+='<w:bottom w:val="single" w:sz="4" w:space="0" w:color="999999"/>'; // 底
+  t+='<w:right w:val="single" w:sz="4" w:space="0" w:color="999999"/>'; // 右
+  t+='<w:insideH w:val="single" w:sz="4" w:space="0" w:color="999999"/>'; // 横向内线
+  t+='<w:insideV w:val="single" w:sz="4" w:space="0" w:color="999999"/>'; // 纵向内线
+  t+='</w:tblBorders></w:tblPr><w:tblGrid>'; // 结束 tblPr；开始网格列定义
+  headers.forEach(()=>{ t+=`<w:gridCol w:w="${colW}"/>`; }); // 有几列就给几列 same width 声明
+  t+='</w:tblGrid><w:tr>'; // 网格结束；开第一（表头）行 <w:tr>
+  headers.forEach((h)=>{ // h 逐个表头
+    t+=`<w:tc><w:tcPr><w:tcW w:w="${colW}" w:type="dxa"/></w:tcPr>${docxP(docxR(h,{bold:true}))}</w:tc>`; // 一格 + 段落 + 粗体
+  });
+  t+='</w:tr>'; // 表头行收尾
+  dataRows.forEach((cells)=>{ // 数据行遍历
+    t+='<w:tr>'; // 开新行
+    cells.forEach((c)=>{ // 每格里塞普通段落
+      t+=`<w:tc><w:tcPr><w:tcW w:w="${colW}" w:type="dxa"/></w:tcPr>${docxP(docxR(String(c)))}</w:tc>`;
+    });
+    t+='</w:tr>'; // 行结束
+  });
+  t+='</w:tbl>'; // 表格整张结束
+  return t;
+}
+
+// 主入口：导出 .docx Blob 并触发下载
+async function exportWord(){ // 使用 async 因为 zip.generateAsync 返回 Promise
+  if(typeof JSZip==='undefined'){ // CDN 可能被墙/离线
+    alert('导出依赖未加载（JSZip）。请联网刷新页面后重试。'); // 提示用户
+    return; // 结束
+  }
+  if(!currentTraining.length){ // 没题库
+    alert('请先生成训练'); // 引导先点上面的生成按钮
+    return;
+  }
+
+  const displayRows=currentTraining.map((item,i)=>({
+    label:`第 ${i+1} 题`,
+    scramble:item.scramble,
+    steps:String(item.cross.steps),
+    wide:item.cross.steps===0?'—':(`z2 · ${item.cross.solution}`),
+    solution:item.inspectionSolution||'',
+  }));
+
+  try{ // ZIP 任一环节出问题进 catch
+    const today=new Date(); // 当前机器时间对象
+    const y=today.getFullYear(); // 年四位
+    const m=today.getMonth()+1; // JS 月份 0 起所以要 +1 才对应现实月
+    const d=today.getDate(); // 日（1–31）
+    const dateZh=`${y}年${m}月${d}日`; // 人类可读中文日期正文用
+    const dateFile=`${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`; // yyyy-mm-dd 文件名前缀
+    const iso=today.toISOString().replace(/\.\d{3}Z$/,'Z'); // core.xml 要的 ISO UTC 时间去毫秒
+
+    const body=[]; // 收集 document.xml 里 <w:body> 的子片段串数组
+    body.push(docxP(docxR('职业 Cross 训练作业',{bold:true,szHalf:48}))); // H1 风大标题（半磅 48）
+    body.push(docxP(docxR(dateZh))); // 日期段落
+    body.push(docxBlankP()); // 空行 spacer
+
+    body.push(docxP(docxR('说明：Cross 步数与解法与 csTimer Cross 工具在白顶（U）色向一致；先做整魔方 z2，再按表中「白顶最优」面转。')));
+
+    body.push(docxTable(
+      ['题目','打乱公式','Cross 步数','白顶最优(z2 + 面转)','白下绿前'],
+      displayRows.map(r=>[r.label,r.scramble,r.steps,r.wide,r.solution]),
+    ));
+    body.push(docxBlankP()); // spacer
+
+    displayRows.forEach((row)=>{ // 逐题复述详细段落
+      body.push(docxP(docxR(row.label,{bold:true,szHalf:32}))); // 小题标题
+      body.push(docxP(docxR('打乱公式：',{bold:true})+docxR(row.scramble))); // 「打乱公式：」粗 + 明文
+      body.push(docxP(docxR(SCRAMBLE_ORIENTATION,{bold:true}))); // 整句方向说明粗体
+      body.push(docxP(docxR('Cross 最优步数（csTimer）：',{bold:true})+docxR(`${row.steps} 步`))); // 步数行
+      body.push(docxP(docxR('白顶 optimal（先 z2）：',{bold:true})+docxR(row.wide))); // 与白顶展开图一致坐标系
+      body.push(docxP(docxR('观察方向：',{bold:true})+docxR(CROSS_ORIENTATION))); // 观察向
+      body.push(docxP(docxR('最优公式（白下绿前持握）：',{bold:true})+docxR(row.solution))); // 解法
+      body.push(docxBlankP()); // 题目间空一行
+    });
+
+    const sectPr='<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1800" w:bottom="1440" w:left="1440"/><w:docGrid w:linePitch="360"/></w:sectPr>'; // 页面大小 A4-ish + 页边距 + 行网格
+
+    const documentXml=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body>${body.join('')}${sectPr}</w:body></w:document>`; // 上文 body/sectPr：见 docxP / docxTable 拼出的片段
+
+    const stylesXml=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:eastAsia="Microsoft YaHei" w:hAnsi="Calibri"/><w:lang w:val="zh-CN" w:eastAsia="zh-CN"/></w:rPr></w:rPrDefault><w:pPrDefault/></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style></w:styles>`; // 默认 Normal 样式 + 中英字体
+
+    const contentTypes=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/><Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/></Types>`;
+
+    const rootRels=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties" Target="docProps/app.xml"/></Relationships>`;
+
+    const docRels=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`;
+
+    const coreXml=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>Cross 训练 ${docxEsc(dateZh)}</dc:title><dc:creator>魔方 Cross 训练工具</dc:creator><cp:lastModifiedBy>魔方 Cross 训练工具</cp:lastModifiedBy><dcterms:created xsi:type="dcterms:W3CDTF">${iso}</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">${iso}</dcterms:modified></cp:coreProperties>`;
+
+    const appXml=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>魔方 Cross 训练工具</Application></Properties>`;
+
+    const zip=new JSZip(); // JSZip 实例
+    zip.file('[Content_Types].xml',contentTypes); // 包里每个文件逐项加入
+    zip.folder('_rels').file('.rels',rootRels); // 包级关联
+    zip.folder('docProps').file('core.xml',coreXml); // Dublin Core 元数据
+    zip.folder('docProps').file('app.xml',appXml); // 扩展属性 Application 名等
+    zip.folder('word').file('document.xml',documentXml); // 正文最长
+    zip.folder('word').folder('_rels').file('document.xml.rels',docRels); // 正文对其他部件的关联（styles）
+    zip.folder('word').file('styles.xml',stylesXml); // Normal 段落样式兜底
+
+    const raw=await zip.generateAsync({ // 异步 deflate 产出 Blob
+      type:'blob',
+      compression:'DEFLATE', // OOXML ZIP 标准要求压缩
+      mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    });
+    const blob=raw instanceof Blob&&raw.type // 有的浏览器返回值 type 为空
+      ? raw
+      : new Blob([raw],{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
+
+    const url=URL.createObjectURL(blob); // 为这个 Blob 创建一个临时 object URL（类似伪本地路径）
+    const a=document.createElement('a'); // 程序化点击 <a download>
+    a.href=url; // href 指向刚造的 URL
+    a.download=`${dateFile}_cross训练.docx`; // 下载文件名
+    document.body.appendChild(a); // 须要插进文档树有些浏览器才会触发 navigate
+    a.click(); // 模拟用户点击=
+    a.remove(); // 清理节点
+    URL.revokeObjectURL(url); // 释放内存防泄漏
+  }catch(err){
+    console.error(err); // DevTools Console 可查 stack
+    alert('导出失败，请重试或检查控制台错误信息'); // 用户侧提示
+  }
+}
+
+// 页面加载时把「今日」栏写成真实日期
+function initTodayBar(){ // 无参
+  const main=document.getElementById('todayMain'); // 主日期槽
+  const sub=document.getElementById('todaySub'); // 星期槽（可能不存在容错）
+  if(!main) return; // DOM 没找到则静默返回
+  const now=new Date(); // Now
+  const w=['日','一','二','三','四','五','六']; // 星期中文表星期日到六
+  main.textContent=`${now.getFullYear()}年${now.getMonth()+1}月${now.getDate()}日`; // innerText/textContent 防 XSS（非 HTML）
+  if(sub) sub.textContent=`星期${w[now.getDay()]}`; // getDay(): 日=0
+}
+
+initTodayBar(); // 脚本末尾立即执行初始化
+</script> <!-- 内联脚本到此结束：无后端，纯浏览器执行 -->
+</body> <!-- body 内为页面上所有可见结构 -->
+</html> <!-- HTML 文档闭合标签 -->
